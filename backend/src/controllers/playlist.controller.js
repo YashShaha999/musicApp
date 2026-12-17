@@ -14,7 +14,15 @@ async function getMyPlaylists(req, res) {
         populate: { path: "artist", select: "username" },
       });
 
-    return res.status(200).json({ playlists });
+    const sanitized = playlists.map((p) => {
+      const obj = p.toObject();
+      obj.musics = (obj.musics || []).filter(
+        (m) => m && m.artist && m.artist.username,
+      );
+      return obj;
+    });
+
+    return res.status(200).json({ playlists: sanitized });
   } catch (error) {
     console.error("Get My Playlists Error:", error);
     return res.status(500).json({ message: "Failed to fetch playlists" });
@@ -66,16 +74,25 @@ async function createPlaylist(req, res) {
   try {
     const { title, description = "", musics = [], isPublic = true } = req.body;
 
-    if (!title || !title.trim()) {
+    if (!title || !String(title).trim()) {
       return res.status(400).json({ message: "Playlist title is required" });
     }
 
-    const validMusicIds = Array.isArray(musics)
+    const candidateIds = Array.isArray(musics)
       ? musics.filter((id) => mongoose.Types.ObjectId.isValid(id))
       : [];
 
+    const existingDocs =
+      candidateIds.length > 0
+        ? await musicModel
+            .find({ _id: { $in: candidateIds } })
+            .select("_id")
+            .lean()
+        : [];
+    const validMusicIds = existingDocs.map((m) => m._id);
+
     const playlist = await playlistModel.create({
-      title: title.trim(),
+      title: String(title).trim(),
       description: String(description || "").trim(),
       owner: req.user.id,
       musics: validMusicIds,
@@ -193,7 +210,7 @@ async function addSongToPlaylist(req, res) {
       .findByIdAndUpdate(
         playlistId,
         { $addToSet: { musics: musicId } },
-        { new: true },
+        { returnDocument: "after" },
       )
       .populate("owner", "username")
       .populate({
@@ -201,9 +218,17 @@ async function addSongToPlaylist(req, res) {
         populate: { path: "artist", select: "username" },
       });
 
+    const validMusics = (updated.musics || []).filter(
+      (m) => m && m.artist && m.artist.username,
+    );
+    const enrichedMusics = await enrichMusics(validMusics, req.user.id);
+
     return res.status(200).json({
       message: "Song added to playlist",
-      playlist: updated,
+      playlist: {
+        ...updated.toObject(),
+        musics: enrichedMusics,
+      },
     });
   } catch (error) {
     console.error("Add Song To Playlist Error:", error);
@@ -233,7 +258,7 @@ async function removeSongFromPlaylist(req, res) {
       .findByIdAndUpdate(
         playlistId,
         { $pull: { musics: musicId } },
-        { new: true },
+        { returnDocument: "after" },
       )
       .populate("owner", "username")
       .populate({

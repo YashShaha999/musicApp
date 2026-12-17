@@ -1,8 +1,9 @@
-import { createContext, useState, useContext } from "react";
+import { createContext, useState, useContext, useEffect } from "react";
 import API from "../api/axios";
 
 const AuthContext = createContext();
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);
 
 function decodeJWT(token) {
@@ -56,6 +57,12 @@ function readInitialUser() {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(readInitialUser);
   const loading = false;
+
+  useEffect(() => {
+    const handleExpired = () => setUser(null);
+    window.addEventListener("auth:expired", handleExpired);
+    return () => window.removeEventListener("auth:expired", handleExpired);
+  }, []);
 
   const extractError = (error, fallback) => {
     if (error.response?.data?.message) {

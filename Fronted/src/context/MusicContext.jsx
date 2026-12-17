@@ -9,6 +9,7 @@ import {
 
 const MusicContext = createContext();
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useMusic = () => useContext(MusicContext);
 
 export const MusicProvider = ({ children }) => {

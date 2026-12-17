@@ -36,6 +36,10 @@ async function registerUser(req, res) {
       return res.status(400).json({ message: "All fields are required" });
     }
 
+    if (!["user", "artist"].includes(role)) {
+      return res.status(400).json({ message: "Invalid role" });
+    }
+
     const usernameRegex = new RegExp(`^${escapeRegex(cleanUsername)}$`, "i");
     const emailRegex = new RegExp(`^${escapeRegex(cleanEmail)}$`, "i");
 

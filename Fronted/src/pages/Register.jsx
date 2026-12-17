@@ -9,6 +9,7 @@ const Register = () => {
     password: "",
     role: "user",
   });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const { register } = useAuth();
@@ -26,7 +27,11 @@ const Register = () => {
     setError("");
     setLoading(true);
 
-    const result = await register(userData);
+    const result = await register({
+      ...userData,
+      username: userData.username.trim(),
+      email: userData.email.trim(),
+    });
 
     if (result.success) {
       navigate("/");
@@ -61,6 +66,7 @@ const Register = () => {
               value={userData.username}
               onChange={handleChange}
               placeholder="Choose a username"
+              autoComplete="username"
               className="studio-input"
               required
             />
@@ -74,6 +80,7 @@ const Register = () => {
               value={userData.email}
               onChange={handleChange}
               placeholder="you@example.com"
+              autoComplete="email"
               className="studio-input"
               required
             />
@@ -81,15 +88,25 @@ const Register = () => {
 
           <div>
             <label className="studio-label">Password</label>
-            <input
-              type="password"
-              name="password"
-              value={userData.password}
-              onChange={handleChange}
-              placeholder="Create a password"
-              className="studio-input"
-              required
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                name="password"
+                value={userData.password}
+                onChange={handleChange}
+                placeholder="Create a password"
+                autoComplete="new-password"
+                className="studio-input pr-16"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-zinc-400 hover:text-white px-2 py-1"
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
           </div>
 
           <div>

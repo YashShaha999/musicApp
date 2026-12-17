@@ -22,4 +22,19 @@ API.interceptors.request.use((config) => {
   return config;
 });
 
+API.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const url = error.config?.url || "";
+    const isAuthAttempt =
+      url.startsWith("/auth/login") || url.startsWith("/auth/register");
+    if (error.response?.status === 401 && !isAuthAttempt) {
+      localStorage.removeItem("user");
+      localStorage.removeItem("token");
+      window.dispatchEvent(new Event("auth:expired"));
+    }
+    return Promise.reject(error);
+  },
+);
+
 export default API;

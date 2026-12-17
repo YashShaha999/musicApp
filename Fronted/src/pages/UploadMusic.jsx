@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../api/axios";
 
@@ -9,6 +9,15 @@ const UploadMusic = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const navigate = useNavigate();
+  const redirectTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleFileChange = (e) => {
     setFile(e.target.files[0]);
@@ -18,20 +27,25 @@ const UploadMusic = () => {
     e.preventDefault();
     setError("");
     setSuccess("");
-    setLoading(true);
 
+    if (!title.trim() || !file) {
+      setError("Song title and audio file are required");
+      return;
+    }
+
+    setLoading(true);
     const formData = new FormData();
-    formData.append("title", title);
+    formData.append("title", title.trim());
     formData.append("music", file);
 
     try {
-      const response = await API.post("/music/upload", formData, {
+      await API.post("/music/upload", formData, {
         headers: {
           "Content-Type": "multipart/form-data",
         },
       });
       setSuccess("Music uploaded successfully!");
-      setTimeout(() => navigate("/"), 2000);
+      redirectTimerRef.current = setTimeout(() => navigate("/"), 1500);
     } catch (error) {
       setError(error.response?.data?.message || "Upload failed");
     } finally {
@@ -108,7 +122,7 @@ const UploadMusic = () => {
                     <span className="text-signal-400">browse</span>
                   </p>
                   <p className="font-mono text-[11px] text-zinc-500">
-                    MP3 • WAV • FLAC • M4A • OGG
+                    MP3 • WAV • FLAC • M4A • OGG (Max 25 MB)
                   </p>
                 </div>
               )}

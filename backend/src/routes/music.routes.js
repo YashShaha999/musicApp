@@ -5,6 +5,15 @@ const authMiddleware = require("../middlewares/auth.middleware.js");
 
 const upload = multer({
   storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype && file.mimetype.startsWith("audio/")) {
+      return cb(null, true);
+    }
+    const err = new Error("Only audio files are allowed");
+    err.status = 400;
+    return cb(err);
+  },
 });
 const router = express.Router();
 
