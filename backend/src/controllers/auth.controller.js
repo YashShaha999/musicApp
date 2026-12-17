@@ -1,17 +1,43 @@
-const userModel = require("../models/user.model");
+const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
+const userModel = require("../models/user.model");
+const musicModel = require("../models/music.model");
+const likeModel = require("../models/like.model");
+const commentModel = require("../models/comment.model");
+const followModel = require("../models/follow.model");
+const playlistModel = require("../models/playlist.model");
+const { deleteFile } = require("../services/storage.service");
+
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function getCookieOptions() {
+  return {
+    path: "/",
+    sameSite: "lax",
+  };
+}
 
 async function registerUser(req, res) {
   try {
     const { username, email, password, role = "user" } = req.body;
 
-    if (!username || !email || !password) {
+    const cleanUsername = String(username || "").trim();
+    const cleanEmail = String(email || "")
+      .trim()
+      .toLowerCase();
+
+    if (!cleanUsername || !cleanEmail || !password) {
       return res.status(400).json({ message: "All fields are required" });
     }
 
+    const usernameRegex = new RegExp(`^${escapeRegex(cleanUsername)}$`, "i");
+    const emailRegex = new RegExp(`^${escapeRegex(cleanEmail)}$`, "i");
+
     const isUserAlreadyExist = await userModel.findOne({
-      $or: [{ username }, { email }],
+      $or: [{ username: usernameRegex }, { email: emailRegex }],
     });
 
     if (isUserAlreadyExist) {
@@ -23,8 +49,8 @@ async function registerUser(req, res) {
     const hash = await bcrypt.hash(password, 10);
 
     const user = await userModel.create({
-      username,
-      email,
+      username: cleanUsername,
+      email: cleanEmail,
       password: hash,
       role,
     });
@@ -38,7 +64,7 @@ async function registerUser(req, res) {
       process.env.JWT_SECRET || "secret",
     );
 
-    res.cookie("token", token);
+    res.cookie("token", token, getCookieOptions());
     res.status(201).json({
       message: "user registered successfully",
       token,
@@ -59,15 +85,21 @@ async function loginUser(req, res) {
   try {
     const { username, email, password } = req.body;
 
-    const identifier = username || email;
+    const identifier = String(username || email || "").trim();
     if (!identifier || !password) {
       return res
         .status(400)
         .json({ message: "Username/Email and password are required" });
     }
 
+    const exactInsensitive = new RegExp(`^${escapeRegex(identifier)}$`, "i");
     const user = await userModel.findOne({
-      $or: [{ username: identifier }, { email: identifier }],
+      $or: [
+        { username: identifier },
+        { email: identifier },
+        { username: exactInsensitive },
+        { email: exactInsensitive },
+      ],
     });
 
     if (!user) {
@@ -90,7 +122,7 @@ async function loginUser(req, res) {
       },
       process.env.JWT_SECRET || "secret",
     );
-    res.cookie("token", token);
+    res.cookie("token", token, getCookieOptions());
 
     res.status(200).json({
       message: "user logged in successfully",
@@ -109,10 +141,80 @@ async function loginUser(req, res) {
 }
 
 async function logoutUser(req, res) {
-  res.clearCookie("token");
+  res.clearCookie("token", getCookieOptions());
   res.status(200).json({
     message: "user logged out successufully",
   });
 }
 
-module.exports = { registerUser, loginUser, logoutUser };
+async function deleteAccount(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const user = await userModel.findById(userId).select("_id role").lean();
+    if (!user) {
+      return res.status(404).json({ message: "Account not found" });
+    }
+
+    // Collect all tracks uploaded by this user (if artist or former artist)
+    const artistMusics = await musicModel
+      .find({ artist: userId })
+      .select("_id fileId")
+      .lean();
+    const artistMusicIds = artistMusics.map((m) => m._id);
+
+    // Best-effort cleanup of stored audio files in ImageKit
+    const fileIds = artistMusics.map((m) => m.fileId).filter(Boolean);
+    if (fileIds.length > 0) {
+      await Promise.allSettled(fileIds.map((fileId) => deleteFile(fileId)));
+    }
+
+    const cleanupTasks = [
+      likeModel.deleteMany({ user: userId }),
+      commentModel.deleteMany({ user: userId }),
+      followModel.deleteMany({
+        $or: [{ follower: userId }, { artist: userId }],
+      }),
+      playlistModel.deleteMany({ owner: userId }),
+    ];
+
+    if (artistMusicIds.length > 0) {
+      cleanupTasks.push(
+        likeModel.deleteMany({
+          targetType: "music",
+          targetId: { $in: artistMusicIds },
+        }),
+        commentModel.deleteMany({ music: { $in: artistMusicIds } }),
+        playlistModel.updateMany(
+          { musics: { $in: artistMusicIds } },
+          { $pull: { musics: { $in: artistMusicIds } } },
+        ),
+        musicModel.deleteMany({ _id: { $in: artistMusicIds } }),
+      );
+    }
+
+    await Promise.all(cleanupTasks);
+    await userModel.findByIdAndDelete(userId);
+
+    res.clearCookie("token", getCookieOptions());
+    return res.status(200).json({
+      message: "Account and all associated data deleted successfully",
+      deletedTracksCount: artistMusicIds.length,
+    });
+  } catch (error) {
+    console.error("Delete Account Error:", error);
+    return res
+      .status(500)
+      .json({ message: "Failed to delete account and associated data" });
+  }
+}
+
+module.exports = {
+  registerUser,
+  loginUser,
+  logoutUser,
+  deleteAccount,
+};

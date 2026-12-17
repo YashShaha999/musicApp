@@ -17,4 +17,12 @@ async function uploadFile(file) {
   return result;
 }
 
-module.exports = { uploadFile };
+async function deleteFile(fileId) {
+  if (!fileId || !process.env.IMAGEKIT_PRIVATE_KEY) {
+    return;
+  }
+  const imageKitClient = getImageKitClient();
+  await imageKitClient.files.delete(fileId);
+}
+
+module.exports = { uploadFile, deleteFile };

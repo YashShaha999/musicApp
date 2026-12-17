@@ -1,7 +1,9 @@
+const mongoose = require("mongoose");
 const musicModel = require("../models/music.model");
 const { uploadFile } = require("../services/storage.service");
-const albumModel = require("../models/album.model");
-const jwt = require("jsonwebtoken");
+const followModel = require("../models/follow.model");
+const { enrichMusics } = require("../utils/enrichMedia");
+const { cleanupOrphanedData } = require("../utils/cleanupOrphans");
 
 async function createMusic(req, res) {
   try {
@@ -18,6 +20,7 @@ async function createMusic(req, res) {
 
     const music = await musicModel.create({
       url: result.url,
+      fileId: result.fileId || null,
       title,
       artist: req.user.id,
     });
@@ -39,60 +42,26 @@ async function createMusic(req, res) {
   }
 }
 
-async function createAlbum(req, res) {
-  try {
-    const { title, musics } = req.body;
-
-    if (!title || !musics || !Array.isArray(musics) || musics.length === 0) {
-      return res
-        .status(400)
-        .json({ message: "Title and songs selection are required" });
-    }
-
-    const album = await albumModel.create({
-      title,
-      artist: req.user.id,
-      musics: musics,
-    });
-
-    // Populate the album before sending response
-    const populatedAlbum = await albumModel
-      .findById(album._id)
-      .populate("artist", "username email")
-      .populate({
-        path: "musics",
-        populate: {
-          path: "artist",
-          select: "username email",
-        },
-      });
-
-    return res.status(201).json({
-      message: "Album created successfully",
-      album: {
-        id: populatedAlbum._id,
-        title: populatedAlbum.title,
-        artist: populatedAlbum.artist,
-        musics: populatedAlbum.musics,
-      },
-    });
-  } catch (error) {
-    console.error("Create Album Error:", error);
-    return res
-      .status(500)
-      .json({ message: error.message || "Failed to create album" });
-  }
-}
-
 async function getAllMusics(req, res) {
   try {
     const musics = await musicModel
       .find()
-      .limit(20)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(50)
       .populate("artist", "username");
+
+    const hasOrphans = musics.some((m) => !m.artist || !m.artist.username);
+    if (hasOrphans) {
+      cleanupOrphanedData().catch((err) =>
+        console.error("Background orphan cleanup error:", err),
+      );
+    }
+
+    const validMusics = musics.filter((m) => m.artist && m.artist.username);
+    const enriched = await enrichMusics(validMusics, req.user?.id);
     return res.status(200).json({
       message: "Music fetched successfully",
-      musics: musics,
+      musics: enriched,
     });
   } catch (error) {
     console.error("Get All Musics Error:", error);
@@ -100,64 +69,50 @@ async function getAllMusics(req, res) {
   }
 }
 
-async function getAllAlbums(req, res) {
+async function getMusicById(req, res) {
   try {
-    const albums = await albumModel
-      .find()
-      .populate("artist", "username email")
-      .populate({
-        path: "musics",
-        populate: {
-          path: "artist",
-          select: "username email",
-        },
+    const { musicId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(musicId)) {
+      return res.status(400).json({ message: "Invalid music ID" });
+    }
+
+    const music = await musicModel
+      .findById(musicId)
+      .populate("artist", "username role");
+
+    if (!music) {
+      return res.status(404).json({ message: "Music not found" });
+    }
+
+    if (!music.artist || !music.artist.username) {
+      cleanupOrphanedData().catch((err) =>
+        console.error("Background orphan cleanup error:", err),
+      );
+      return res.status(404).json({ message: "Music not found" });
+    }
+
+    const [enriched] = await enrichMusics([music], req.user?.id);
+    let isFollowingArtist = false;
+    if (req.user?.id && music.artist?._id) {
+      const follow = await followModel.exists({
+        follower: req.user.id,
+        artist: music.artist._id,
       });
-
-    return res.status(200).json({
-      message: "Albums fetched successfully",
-      albums: albums,
-    });
-  } catch (error) {
-    console.error("Get All Albums Error:", error);
-    return res.status(500).json({ message: "Failed to fetch albums" });
-  }
-}
-
-async function getAllAlbumsId(req, res) {
-  try {
-    const albumId = req.params.albumId;
-
-    const album = await albumModel
-      .findById(albumId)
-      .populate("artist", "username email")
-      .populate({
-        path: "musics",
-        populate: {
-          path: "artist",
-          select: "username email",
-        },
-      });
-
-    if (!album) {
-      return res.status(404).json({
-        message: "Album not found",
-      });
+      isFollowingArtist = Boolean(follow);
     }
 
     return res.status(200).json({
-      message: "Album fetched successfully",
-      album: album,
+      message: "Music fetched successfully",
+      music: { ...enriched, isFollowingArtist },
     });
   } catch (error) {
-    console.error("Get Album By Id Error:", error);
-    return res.status(500).json({ message: "Failed to fetch album details" });
+    console.error("Get Music By Id Error:", error);
+    return res.status(500).json({ message: "Failed to fetch music details" });
   }
 }
 
 module.exports = {
   createMusic,
-  createAlbum,
   getAllMusics,
-  getAllAlbums,
-  getAllAlbumsId,
+  getMusicById,
 };

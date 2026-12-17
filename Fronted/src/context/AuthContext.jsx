@@ -1,71 +1,71 @@
-import React, { createContext, useState, useContext, useEffect } from "react";
+import { createContext, useState, useContext } from "react";
 import API from "../api/axios";
 
 const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
 
-// Helper function to decode JWT
 function decodeJWT(token) {
   try {
-    // Get payload part (second part of JWT)
     const base64Url = token.split(".")[1];
     const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
     const jsonString = atob(base64);
-    const decoded = JSON.parse(jsonString);
-    return decoded;
+    return JSON.parse(jsonString);
   } catch (error) {
     console.error("Failed to decode JWT:", error);
     return null;
   }
 }
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
+function readInitialUser() {
+  try {
     const savedUser = localStorage.getItem("user");
-    return savedUser ? JSON.parse(savedUser) : null;
-  });
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const checkAuth = () => {
-      const savedUser = localStorage.getItem("user");
-      if (savedUser) {
-        try {
-          setUser(JSON.parse(savedUser));
-        } catch (e) {
-          setUser(null);
-        }
-      } else {
-        // Get token from cookies as fallback
-        const cookieString = document.cookie;
-        const cookies = cookieString.split("; ");
-        const tokenCookie = cookies.find((row) => row.startsWith("token="));
-
-        if (tokenCookie) {
-          const token = tokenCookie.split("=")[1];
-          const decoded = decodeJWT(token);
-          if (decoded) {
-            const u = {
-              id: decoded.id,
-              role: decoded.role,
-              username: decoded.username || "User",
-            };
-            setUser(u);
-            localStorage.setItem("user", JSON.stringify(u));
-          } else {
-            setUser(null);
-          }
-        } else {
-          setUser(null);
-        }
+    if (savedUser) {
+      const parsed = JSON.parse(savedUser);
+      if (parsed && typeof parsed === "object") {
+        return parsed;
       }
+    }
+  } catch {
+    localStorage.removeItem("user");
+  }
 
-      setLoading(false);
-    };
+  try {
+    const cookies = document.cookie ? document.cookie.split("; ") : [];
+    const tokenCookie = cookies.find((row) => row.startsWith("token="));
+    if (tokenCookie) {
+      const token = tokenCookie.split("=")[1];
+      const decoded = decodeJWT(token);
+      if (decoded?.id) {
+        const u = {
+          id: decoded.id,
+          role: decoded.role,
+          username: decoded.username || "User",
+        };
+        localStorage.setItem("user", JSON.stringify(u));
+        return u;
+      }
+    }
+  } catch {
+    return null;
+  }
 
-    checkAuth();
-  }, []);
+  return null;
+}
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(readInitialUser);
+  const loading = false;
+
+  const extractError = (error, fallback) => {
+    if (error.response?.data?.message) {
+      return error.response.data.message;
+    }
+    if (!error.response) {
+      return "Unable to reach server. Make sure the backend is running.";
+    }
+    return fallback;
+  };
 
   const register = async (userData) => {
     try {
@@ -81,7 +81,7 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       return {
         success: false,
-        error: error.response?.data?.message || "Registration failed",
+        error: extractError(error, "Registration failed"),
       };
     }
   };
@@ -100,7 +100,7 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       return {
         success: false,
-        error: error.response?.data?.message || "Login failed",
+        error: extractError(error, "Login failed"),
       };
     }
   };
@@ -114,7 +114,22 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
       localStorage.removeItem("user");
       localStorage.removeItem("token");
-      return { success: true };
+    }
+    return { success: true };
+  };
+
+  const deleteAccount = async () => {
+    try {
+      const response = await API.delete("/auth/me");
+      setUser(null);
+      localStorage.removeItem("user");
+      localStorage.removeItem("token");
+      return { success: true, data: response.data };
+    } catch (error) {
+      return {
+        success: false,
+        error: extractError(error, "Failed to delete account"),
+      };
     }
   };
 
@@ -125,6 +140,7 @@ export const AuthProvider = ({ children }) => {
     register,
     login,
     logout,
+    deleteAccount,
     isAuthenticated: !!user,
     isArtist: user?.role === "artist",
   };

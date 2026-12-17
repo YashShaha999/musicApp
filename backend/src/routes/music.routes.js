@@ -14,16 +14,13 @@ router.post(
   upload.single("music"),
   musicController.createMusic,
 );
-router.post("/album", authMiddleware.authArtist, musicController.createAlbum);
 
-router.get("/", authMiddleware.authUser, musicController.getAllMusics);
-
-router.get("/albums", authMiddleware.authUser, musicController.getAllAlbums);
+router.get("/", authMiddleware.optionalAuth, musicController.getAllMusics);
 
 router.get(
-  "/albums/:albumId",
-  authMiddleware.authUser,
-  musicController.getAllAlbumsId,
+  "/:musicId",
+  authMiddleware.optionalAuth,
+  musicController.getMusicById,
 );
 
 module.exports = router;

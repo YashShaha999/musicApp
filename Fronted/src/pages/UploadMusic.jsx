@@ -40,50 +40,90 @@ const UploadMusic = () => {
   };
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <h2 className="text-2xl font-bold text-white mb-6">Upload Music</h2>
+    <div className="max-w-2xl mx-auto animate-fade-up">
+      <div className="mb-6">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-signal-400 mb-1">
+          Artist Studio
+        </p>
+        <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+          Upload Music
+        </h2>
+        <p className="text-sm text-zinc-400 mt-1">
+          Publish a new audio track to the library
+        </p>
+      </div>
 
-      <div className="bg-gray-800 rounded-lg p-6">
-        {error && (
-          <div className="bg-red-600 text-white p-3 rounded mb-4">{error}</div>
-        )}
+      <div className="studio-panel p-6 sm:p-8">
+        {error && <div className="alert-error mb-5">{error}</div>}
 
-        {success && (
-          <div className="bg-green-600 text-white p-3 rounded mb-4">
-            {success}
-          </div>
-        )}
+        {success && <div className="alert-success mb-5">{success}</div>}
 
-        <form onSubmit={handleSubmit}>
-          <div className="mb-4">
-            <label className="block text-gray-300 mb-2">Song Title</label>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <label className="studio-label">Song Title</label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-4 py-2 bg-gray-700 text-white rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Enter song title"
+              className="studio-input"
               required
             />
           </div>
 
-          <div className="mb-6">
-            <label className="block text-gray-300 mb-2">Audio File</label>
-            <input
-              type="file"
-              accept="audio/*"
-              onChange={handleFileChange}
-              className="w-full px-4 py-2 bg-gray-700 text-white rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
-              required
-            />
+          <div>
+            <label className="studio-label">Audio File</label>
+            <div className="studio-dropzone">
+              <input
+                type="file"
+                accept="audio/*"
+                onChange={handleFileChange}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                required
+              />
+              <div className="w-12 h-12 rounded-2xl bg-signal-500/15 border border-signal-400/30 text-signal-400 flex items-center justify-center mb-3">
+                <svg
+                  className="w-6 h-6"
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                >
+                  <path d="M18 3a1 1 0 00-1.196-.98l-10 2A1 1 0 006 5v9.114A4.999 4.999 0 005 14c-2.209 0-4 1.343-4 3s1.791 3 4 3 4-1.343 4-3V8.82l8-1.6v5.894A4.999 4.999 0 0015 14c-2.209 0-4 1.343-4 3s1.791 3 4 3 4-1.343 4-3V3z" />
+                </svg>
+              </div>
+
+              {file ? (
+                <div className="space-y-1 max-w-full">
+                  <p className="text-sm font-semibold text-signal-400 truncate px-2">
+                    {file.name}
+                  </p>
+                  <p className="font-mono text-xs text-zinc-400">
+                    {(file.size / (1024 * 1024)).toFixed(2)} MB • Click to
+                    replace
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <p className="text-sm font-semibold text-zinc-200">
+                    Drop your audio file here, or{" "}
+                    <span className="text-signal-400">browse</span>
+                  </p>
+                  <p className="font-mono text-[11px] text-zinc-500">
+                    MP3 • WAV • FLAC • M4A • OGG
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading || !file}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded font-semibold disabled:opacity-50"
-          >
-            {loading ? "Uploading..." : "Upload Music"}
-          </button>
+          <div className="pt-1">
+            <button
+              type="submit"
+              disabled={loading || !file}
+              className="btn-signal w-full py-3"
+            >
+              {loading ? "Uploading..." : "Upload Music"}
+            </button>
+          </div>
         </form>
       </div>
     </div>

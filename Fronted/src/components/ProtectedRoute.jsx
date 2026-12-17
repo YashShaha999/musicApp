@@ -6,8 +6,11 @@ const ProtectedRoute = ({ children, artistOnly = false }) => {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-screen">
-        <div className="text-white">Loading...</div>
+      <div className="min-h-[60vh] flex flex-col justify-center items-center gap-3">
+        <div className="w-9 h-9 rounded-full border-2 border-signal-400/25 border-t-signal-500 animate-spin" />
+        <div className="text-xs font-mono uppercase tracking-widest text-zinc-400">
+          Loading...
+        </div>
       </div>
     );
   }

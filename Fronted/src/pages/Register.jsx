@@ -37,78 +37,107 @@ const Register = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto mt-10">
-      <div className="bg-gray-800 rounded-lg p-8">
-        <h2 className="text-2xl font-bold text-white mb-6 text-center">
-          Register
-        </h2>
+    <div className="max-w-md mx-auto mt-6 sm:mt-10 animate-fade-up">
+      <div className="studio-panel p-7 sm:p-9 relative overflow-hidden">
+        <div className="h-0.5 w-24 mx-auto rounded-full bg-gradient-to-r from-transparent via-signal-500 to-transparent mb-7" />
 
-        {error && (
-          <div className="bg-red-600 text-white p-3 rounded mb-4">{error}</div>
-        )}
+        <div className="text-center mb-7">
+          <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            Register
+          </h2>
+          <p className="text-xs sm:text-sm text-zinc-400 mt-1.5">
+            Create your account to stream or publish
+          </p>
+        </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="mb-4">
-            <label className="block text-gray-300 mb-2">Username</label>
+        {error && <div className="alert-error mb-5">{error}</div>}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="studio-label">Username</label>
             <input
               type="text"
               name="username"
               value={userData.username}
               onChange={handleChange}
-              className="w-full px-4 py-2 bg-gray-700 text-white rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Choose a username"
+              className="studio-input"
               required
             />
           </div>
 
-          <div className="mb-4">
-            <label className="block text-gray-300 mb-2">Email</label>
+          <div>
+            <label className="studio-label">Email</label>
             <input
               type="email"
               name="email"
               value={userData.email}
               onChange={handleChange}
-              className="w-full px-4 py-2 bg-gray-700 text-white rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="you@example.com"
+              className="studio-input"
               required
             />
           </div>
 
-          <div className="mb-4">
-            <label className="block text-gray-300 mb-2">Password</label>
+          <div>
+            <label className="studio-label">Password</label>
             <input
               type="password"
               name="password"
               value={userData.password}
               onChange={handleChange}
-              className="w-full px-4 py-2 bg-gray-700 text-white rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Create a password"
+              className="studio-input"
               required
             />
           </div>
 
-          <div className="mb-6">
-            <label className="block text-gray-300 mb-2">Role</label>
-            <select
-              name="role"
-              value={userData.role}
-              onChange={handleChange}
-              className="w-full px-4 py-2 bg-gray-700 text-white rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="user">User</option>
-              <option value="artist">Artist</option>
-            </select>
+          <div>
+            <label className="studio-label">Role</label>
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { value: "user", label: "User", hint: "Stream music" },
+                { value: "artist", label: "Artist", hint: "Upload & publish" },
+              ].map((option) => {
+                const active = userData.role === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() =>
+                      setUserData({ ...userData, role: option.value })
+                    }
+                    className={`text-left px-3.5 py-2.5 rounded-xl border transition-all duration-200 ${
+                      active
+                        ? "bg-signal-500/15 border-signal-400/60 text-white"
+                        : "bg-obsidian-950/70 border-white/[0.1] text-zinc-400 hover:border-white/[0.2] hover:text-zinc-200"
+                    }`}
+                  >
+                    <p className="text-sm font-semibold">{option.label}</p>
+                    <p className="text-[11px] opacity-80">{option.hint}</p>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded font-semibold disabled:opacity-50"
-          >
-            {loading ? "Registering..." : "Register"}
-          </button>
+          <div className="pt-2">
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-signal w-full py-3"
+            >
+              {loading ? "Registering..." : "Register"}
+            </button>
+          </div>
         </form>
 
-        <p className="text-gray-400 text-center mt-4">
+        <p className="text-zinc-400 text-sm text-center mt-6">
           Already have an account?{" "}
-          <Link to="/login" className="text-blue-500 hover:underline">
+          <Link
+            to="/login"
+            className="text-signal-400 hover:text-emerald-300 font-semibold hover:underline"
+          >
             Login
           </Link>
         </p>
