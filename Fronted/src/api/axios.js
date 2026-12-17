@@ -1,7 +1,11 @@
 import axios from "axios";
 
+const DEFAULT_PROD_API = "https://musicapp-zy6y.onrender.com/api";
+
 const API = axios.create({
-  baseURL: "/api",
+  baseURL:
+    import.meta.env.VITE_API_URL ||
+    (import.meta.env.DEV ? "/api" : DEFAULT_PROD_API),
   withCredentials: true,
 });
 

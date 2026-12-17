@@ -9,9 +9,14 @@ const followRoutes = require("./routes/follow.routes");
 const commentRoutes = require("./routes/comment.routes");
 
 const app = express();
+app.set("trust proxy", 1);
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
+
+app.get("/", (req, res) => {
+  res.status(200).json({ status: "ok", message: "MusicApp API is running" });
+});
 
 app.use("/api/auth", authRoutes);
 app.use("/api/music", musicRoutes);

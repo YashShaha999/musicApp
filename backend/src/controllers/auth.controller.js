@@ -13,10 +13,13 @@ function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function getCookieOptions() {
+function getCookieOptions(req) {
+  const isHttps =
+    Boolean(req?.secure) || req?.headers?.["x-forwarded-proto"] === "https";
   return {
     path: "/",
-    sameSite: "lax",
+    sameSite: isHttps ? "none" : "lax",
+    secure: isHttps,
   };
 }
 
@@ -64,7 +67,7 @@ async function registerUser(req, res) {
       process.env.JWT_SECRET || "secret",
     );
 
-    res.cookie("token", token, getCookieOptions());
+    res.cookie("token", token, getCookieOptions(req));
     res.status(201).json({
       message: "user registered successfully",
       token,
@@ -122,7 +125,7 @@ async function loginUser(req, res) {
       },
       process.env.JWT_SECRET || "secret",
     );
-    res.cookie("token", token, getCookieOptions());
+    res.cookie("token", token, getCookieOptions(req));
 
     res.status(200).json({
       message: "user logged in successfully",
@@ -141,7 +144,7 @@ async function loginUser(req, res) {
 }
 
 async function logoutUser(req, res) {
-  res.clearCookie("token", getCookieOptions());
+  res.clearCookie("token", getCookieOptions(req));
   res.status(200).json({
     message: "user logged out successufully",
   });
@@ -199,7 +202,7 @@ async function deleteAccount(req, res) {
     await Promise.all(cleanupTasks);
     await userModel.findByIdAndDelete(userId);
 
-    res.clearCookie("token", getCookieOptions());
+    res.clearCookie("token", getCookieOptions(req));
     return res.status(200).json({
       message: "Account and all associated data deleted successfully",
       deletedTracksCount: artistMusicIds.length,
